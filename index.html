@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>To the Moon 💫</title>
+  <meta name="description" content="A tiny 3D moon with sweet messages." />
+  <style>
+    :root { --bg:#05060a; --fg:#eaeefc; --muted:#9aa4b2; --accent:#7aa2ff; }
+    html,body { height:100%; margin:0; background: radial-gradient(1200px 800px at 70% 10%, #0b0f1a 0%, #05060a 40%, #03040a 100%); color:var(--fg); font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, Noto Sans, "Apple Color Emoji", "Segoe UI Emoji"; }
+    #scene { position:fixed; inset:0; }
+    .hud { position:fixed; inset:0; pointer-events:none; display:grid; place-items:center; padding:24px; }
+    .card { pointer-events:auto; backdrop-filter: blur(8px); background: rgba(12,14,20,.45); border:1px solid rgba(255,255,255,.08); border-radius:20px; padding:18px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.35); max-width: 560px; text-align:center; transition:.35s ease; }
+    .card.hide { opacity:0; transform: scale(.98); pointer-events:none; }
+    h1 { margin:0 0 6px; font-weight:700; letter-spacing:.2px; font-size: clamp(22px, 2.8vw, 32px); }
+    p { margin:6px 0 14px; color:var(--muted); line-height:1.5; font-size: clamp(14px, 1.8vw, 16px); }
+    .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    .btn { pointer-events:auto; appearance:none; border:1px solid rgba(255,255,255,.12); background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); color:var(--fg); padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; transition: .2s transform, .2s opacity, .2s border-color; }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.25); }
+    .btn.primary { background:linear-gradient(180deg, rgba(122,162,255,.4), rgba(122,162,255,.15)); border-color: rgba(122,162,255,.55); }
+    .corner { position:fixed; bottom:14px; right:14px; opacity:.7; font-size:12px; letter-spacing:.3px; }
+    .tip { position:fixed; top:12px; left:12px; opacity:.75; font-size:12px; }
+    .version { position:fixed; bottom:14px; left:14px; opacity:.7; font-size:12px; }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="Interactive 3D moon"></canvas>
+  <div class="hud" aria-live="polite">
+    <div class="card" id="card">
+      <h1>Hey, I got you the Moon 🌙</h1>
+      <p id="msg">Tap the moon or the button to reveal messages that <em>stick to the moon</em>.</p>
+      <div class="row">
+        <button class="btn primary" id="reveal">Reveal a message</button>
+        <button class="btn" id="reset">Reset</button>
+      </div>
+    </div>
+  </div>
+  <div class="tip">Drag to rotate · Scroll to zoom · Click the moon to cycle</div>
+  <div class="corner">Made with ❤️ + Three.js</div>
+  <div class="version">v3</div>
+  <script src="https://unpkg.com/three@0.159.0/build/three.min.js"></script>
+  <script>
+  const canvas=document.getElementById('scene');const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));function size(){renderer.setSize(window.innerWidth,window.innerHeight);}size();const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(55,window.innerWidth/window.innerHeight,0.1,200);let camZ=3.2;camera.position.set(0,0.6,camZ);scene.add(new THREE.AmbientLight(0xffffff,0.35));const keyLight=new THREE.PointLight(0xffffff,1.2,0,2);keyLight.position.set(4,2,3);scene.add(keyLight);const rimLight=new THREE.PointLight(0x9bb7ff,0.45,0,2);rimLight.position.set(-3,-1.5,-2.5);scene.add(rimLight);function makeStars(count=1200){const g=new THREE.BufferGeometry();const pos=new Float32Array(count*3);for(let i=0;i<count;i++){const r=THREE.MathUtils.randFloat(20,80),t=Math.random()*Math.PI*2,p=Math.acos(THREE.MathUtils.randFloatSpread(2));pos[i*3]=r*Math.sin(p)*Math.cos(t);pos[i*3+1]=r*Math.cos(p);pos[i*3+2]=r*Math.sin(p)*Math.sin(t);}g.setAttribute('position',new THREE.BufferAttribute(pos,3));return new THREE.Points(g,new THREE.PointsMaterial({size:0.08,color:0x9fb6ff}));}scene.add(makeStars());const R=1,moonGroup=new THREE.Group();scene.add(moonGroup);const loader=new THREE.TextureLoader();const moonTex=loader.load('https://threejs.org/examples/textures/planets/moon_1024.jpg');const bumpTex=loader.load('https://threejs.org/examples/textures/planets/moon_bump.jpg');const moon=new THREE.Mesh(new THREE.SphereGeometry(R,96,96),new THREE.MeshStandardMaterial({map:moonTex,bumpMap:bumpTex,bumpScale:0.035,roughness:1.0}));moonGroup.add(moon);moonGroup.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.12,48,48),new THREE.MeshBasicMaterial({color:0x445bff,transparent:true,opacity:0.08,blending:THREE.AdditiveBlending,side:THREE.BackSide})));const messages=["When I miss you, I look up at this moon.","Same moon, same sky — always us.","You are my favorite universe.","To the moon and back (and back again).","I love you in every phase."];let messageIndex=-1,labelSprite=null,pin=null;function makeLabelTexture(text){const pad=18,fs=18,lh=26,lines=text.split(/\n/);const w=Math.max(...lines.map(t=>t.length))*(fs*0.62)+pad*2;const h=pad*2+lh*lines.length;const cvs=document.createElement('canvas');cvs.width=Math.ceil(w);cvs.height=Math.ceil(h);const ctx=cvs.getContext('2d');if(ctx.roundRect){ctx.fillStyle='rgba(12,14,20,0.7)';ctx.roundRect(0,0,w,h,12);ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=1;ctx.roundRect(0.5,0.5,w-1,h-1,12);ctx.stroke();}else{ctx.fillStyle='rgba(12,14,20,0.7)';ctx.fillRect(0,0,w,h);}ctx.font=`${fs}px system-ui, -apple-system, Segoe UI, Roboto, Inter`;ctx.fillStyle='#eaeefc';lines.forEach((t,i)=>ctx.fillText(t,pad,pad+lh*(i+0.85)));return new THREE.CanvasTexture(cvs);}function showNextLabel(){messageIndex=(messageIndex+1)%messages.length;const text=messages[messageIndex];if(labelSprite){scene.remove(labelSprite);labelSprite.material.map.dispose();labelSprite.material.dispose();labelSprite=null;}if(pin){scene.remove(pin);pin.geometry.dispose();pin.material.dispose();pin=null;}const n=new THREE.Vector3(0,0,1);const surface=n.clone().multiplyScalar(R);const labelPos=n.clone().multiplyScalar(R+0.25);pin=new THREE.Mesh(new THREE.SphereGeometry(0.015,16,16),new THREE.MeshBasicMaterial({color:0x9bb7ff}));pin.position.copy(surface);scene.add(pin);const tex=makeLabelTexture(text);labelSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,opacity:0}));const scale=0.0055;labelSprite.scale.set(tex.image.width*scale,tex.image.height*scale,1);labelSprite.position.copy(labelPos);scene.add(labelSprite);const t0=performance.now(),dur=320;(function fade(){const a=Math.min(1,(performance.now()-t0)/dur);labelSprite.material.opacity=a;if(a<1)requestAnimationFrame(fade);})();}const card=document.getElementById('card');if(localStorage.getItem('cardHidden')==='1')card.classList.add('hide');function hideCard(){card.classList.add('hide');localStorage.setItem('cardHidden','1');}function showCard(){card.classList.remove('hide');localStorage.removeItem('cardHidden');}document.getElementById('reveal').addEventListener('click',()=>{hideCard();showNextLabel();});document.getElementById('reset').addEventListener('click',()=>{messageIndex=-1;if(labelSprite){scene.remove(labelSprite);labelSprite=null;}if(pin){scene.remove(pin);pin=null;}showCard();});const ray=new THREE.Raycaster();const mouse=new THREE.Vector2();let dragging=false,lastX=0,lastY=0,rotX=0,rotY=0;window.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});window.addEventListener('pointerup',e=>{if(dragging&&Math.hypot(e.clientX-lastX,e.clientY-lastY)<6){mouse.x=(e.clientX/window.innerWidth)*2-1;mouse.y=-(e.clientY/window.innerHeight)*2+1;ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects([moon]);if(hits.length){hideCard();showNextLabel();}}dragging=false;});window.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;rotY+=dx*0.005;rotX+=dy*0.005;rotX=Math.max(-0.8,Math.min(0.8,rotX));});window.addEventListener('wheel',e=>{camZ+=e.deltaY*0.0015;camZ=Math.max(1.6,Math.min(5.5,camZ));},{passive:true});function tick(){requestAnimationFrame(tick);moon.rotation.y+=0.0006;moon.rotation.y+=(rotY-moon.rotation.y)*0.08;moon.rotation.x+=(rotX-moon.rotation.x)*0.08;camera.position.z+=(camZ-camera.position.z)*0.1;renderer.render(scene,camera);}tick();window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();size();});
+  </script>
+</body>
+</html>
